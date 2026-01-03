@@ -1,0 +1,161 @@
+<script type="text/javascript">
+RED.nodes.registerType('monaco-editor', {
+    category: 'function',
+    color: '#a6bbcf',
+    defaults: {
+        name: { value:"" },
+        type: { value:"js" },
+        endpointget: { value:"" },
+        endpointset: { value:"" },
+        pathtocontent: { value:"" },
+        authtype: { value:"none" },
+        basicuser: { value:"" },
+        basicpass: { value:"" },
+        authtoken: { value:"" },
+        tokenParam: { value:"token" },
+        syntaxprovider: { value:"auto" },
+        extension: { value:"" }
+    },
+    inputs:1,
+    outputs:1,
+    icon: "file.png",
+    label: function() {
+        return this.name || "monaco-editor";
+    }
+});
+</script>
+
+<script type="text/x-red" data-template-name="monaco-editor">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Nombre</label>
+        <input type="text" id="node-input-name" placeholder="Nombre del nodo">
+    </div>
+    <div class="form-row">
+        <label for="node-input-type"><i class="fa fa-code"></i> Tipo de contenido</label>
+        <select id="node-input-type">
+            <option value="none">(Sin definir)</option>
+            <option value="js">JavaScript</option>
+            <option value="json">JSON</option>
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+        </select>
+        <div class="form-tips">También se puede recibir vía <code>msg.type</code></div>
+    </div>
+    
+    <div class="form-row">
+        <label for="node-input-endpointget"><i class="fa fa-download"></i> Endpoint GET</label>
+        <input type="text" id="node-input-endpointget" placeholder="/api/content">
+        <div class="form-tips">Endpoint para obtener contenido. También vía <code>msg.endpointget</code></div>
+    </div>
+    <div class="form-row">
+        <label for="node-input-endpointset"><i class="fa fa-upload"></i> Endpoint SET</label>
+        <input type="text" id="node-input-endpointset" placeholder="/api/content">
+        <div class="form-tips">Endpoint para guardar contenido. También vía <code>msg.endpointset</code></div>
+    </div>
+    <div class="form-row">
+        <label for="node-input-pathtocontent"><i class="fa fa-file"></i> Archivo de contenido</label>
+        <input type="text" id="node-input-pathtocontent" placeholder="/path/to/file.js">
+        <div class="form-tips">Ruta al archivo local. También vía <code>msg.pathtocontent</code></div>
+    </div>
+    
+    <div class="form-row">
+        <label for="node-input-authtype"><i class="fa fa-lock"></i> Tipo de autenticación</label>
+        <select id="node-input-authtype">
+            <option value="none">Ninguna</option>
+            <option value="basic">Basic Auth</option>
+            <option value="bearer">Bearer Token</option>
+            <option value="querytoken">Token por Query String</option>
+        </select>
+        <div class="form-tips">También se puede recibir vía <code>msg.authtype</code></div>
+    </div>
+    
+    <div class="form-row" id="basic-auth-row" style="display:none;">
+        <label for="node-input-basicuser"><i class="fa fa-user"></i> Usuario</label>
+        <input type="text" id="node-input-basicuser" placeholder="usuario">
+        <div class="form-tips">Usuario para Basic Auth. También vía <code>msg.basicuser</code></div>
+    </div>
+    <div class="form-row" id="basic-pass-row" style="display:none;">
+        <label for="node-input-basicpass"><i class="fa fa-key"></i> Contraseña</label>
+        <input type="password" id="node-input-basicpass" placeholder="contraseña">
+        <div class="form-tips">Contraseña para Basic Auth. También vía <code>msg.basicpass</code></div>
+    </div>
+    
+    <div class="form-row" id="token-row" style="display:none;">
+        <label for="node-input-authtoken"><i class="fa fa-key"></i> Token</label>
+        <input type="text" id="node-input-authtoken" placeholder="your-token-here">
+        <div class="form-tips">Token de autenticación. También vía <code>msg.authtoken</code></div>
+    </div>
+    
+    <div class="form-row" id="token-param-row" style="display:none;">
+        <label for="node-input-tokenParam"><i class="fa fa-tag"></i> Parámetro del token</label>
+        <input type="text" id="node-input-tokenParam" placeholder="token" value="token">
+        <div class="form-tips">Nombre del parámetro para el token en query string</div>
+    </div>
+    
+    <div class="form-row">
+        <label for="node-input-extension"><i class="fa fa-puzzle-piece"></i> Extensiones</label>
+        <input type="text" id="node-input-extension" placeholder="variables, mustache, etc">
+        <div class="form-tips">Características adicionales (para desarrollo futuro)</div>
+    </div>
+
+    <script>
+        (function(){
+            var isInitial = true;
+
+            function updateAuthUI() {
+                var authType = $('#node-input-authtype').val();
+
+                // Ocultar todas las filas de autenticación
+                $('#basic-auth-row, #basic-pass-row, #token-row, #token-param-row').hide();
+
+                // Mostrar las filas correspondientes al tipo seleccionado
+                if (authType === 'basic') {
+                    $('#basic-auth-row, #basic-pass-row').show();
+                } else if (authType === 'bearer') {
+                    $('#token-row').show();
+                } else if (authType === 'querytoken') {
+                    $('#token-row, #token-param-row').show();
+                }
+
+                // Limpiar valores de campos que no aplican
+                // Evitar limpiar en la inicialización para no borrar valores guardados al abrir el diálogo
+                if (!isInitial) {
+                    switch (authType) {
+                        case 'basic':
+                            // Mantener user/pass, limpiar tokens
+                            $('#node-input-authtoken').val('');
+                            $('#node-input-tokenParam').val('');
+                            break;
+                        case 'bearer':
+                            // Mantener token, limpiar user/pass y tokenParam
+                            $('#node-input-basicuser').val('');
+                            $('#node-input-basicpass').val('');
+                            $('#node-input-tokenParam').val('');
+                            break;
+                        case 'querytoken':
+                            // Mantener token + tokenParam, limpiar user/pass
+                            $('#node-input-basicuser').val('');
+                            $('#node-input-basicpass').val('');
+                            break;
+                        default: // 'none' u otros
+                            // Limpiar todo
+                            $('#node-input-basicuser').val('');
+                            $('#node-input-basicpass').val('');
+                            $('#node-input-authtoken').val('');
+                            $('#node-input-tokenParam').val('');
+                            break;
+                    }
+                }
+            }
+
+            $('#node-input-authtype').on('change', updateAuthUI);
+
+            // Ejecutar al cargar el nodo para mostrar los campos correctos sin limpiar valores guardados
+            setTimeout(function() {
+                updateAuthUI();
+                isInitial = false;
+            }, 100);
+        })();
+    </script>
+</script>
+
